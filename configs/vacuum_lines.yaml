@@ -1,0 +1,130 @@
+# Rest-wavelength catalogue for MaNGA DR17 LOGCUBE measurements.
+# This catalogue is derived from the supplied SAMI air-wavelength catalogue.
+# The original rest wavelengths and doublet components were converted to VACUUM
+# in Angstrom using the SDSS DR9+ Ciddor (1996) relation, inverted numerically:
+#   air = vacuum / (1 + 5.792105e-2/(238.0185-(1e4/vacuum)**2)
+#                     + 1.67917e-3/(57.362-(1e4/vacuum)**2))
+# Source: https://www.sdss4.org/dr16/spectro/spectro_basics/
+# The conversion reproduces the supplied AIR values; it does NOT independently
+# revise their atomic rest-wavelength references. All values below are VACUUM.
+# Do not mix this catalogue with the AIR convention of the SAMI products.
+#
+# 'preferred_arm' is retained for compatibility with the existing pipeline's
+# blue/red line routing. MaNGA LOGCUBE itself spans both spectral ranges.
+# The [O II] doublet remains disabled as in the source catalogue.
+
+schema_version: 1
+catalog_id: manga_annular_vacuum_v1
+wavelength_unit: Angstrom
+wavelength_convention: vacuum
+
+sources:
+  source_air_catalogue:
+    document: air_lines.yaml
+    description: Supplied SAMI AIR rest-wavelength catalogue; basis for this conversion.
+  conversion:
+    url: https://www.sdss4.org/dr16/spectro/spectro_basics/
+    description: SDSS DR9+ Ciddor (1996) vacuum-to-air relation, numerically inverted.
+  notebook:
+    document: Emission_H_alpha.ipynb
+    description: Original AIR Halpha and neighbouring NII reference values.
+  sdss_air_table:
+    url: https://www.sdss3.org/dr10/spectro/spectro_basics.php
+    description: Original AIR reference table cited by the supplied catalogue.
+  nist_oi:
+    url: https://nvlpubs.nist.gov/nistpubs/Legacy/NSRDS/nbsnsrds3sec7.pdf
+    description: Original AIR reference for O I 6300 line.
+  oii_components:
+    url: https://lss.fnal.gov/archive/2013/pub/fermilab-pub-13-353-ae-cd.pdf
+    description: Original AIR O II doublet component wavelengths.
+
+lines:
+  OII_3727:
+    label: '[O II] 3727'
+    preferred_arm: blue
+    enabled: false
+    rest_wavelength: null
+    feature_type: doublet
+    components: [3727.092, 3729.875]
+    wavelength_source: oii_components
+    status: pending_doublet_reference_and_model
+    notes: >-
+      Component wavelengths converted to vacuum from the original AIR
+      references [3726.032, 3728.815] Angstrom. Disabled because the current
+      single-line fitter does not implement the required doublet model.
+
+  Hbeta:
+    label: Hbeta
+    preferred_arm: blue
+    enabled: true
+    rest_wavelength: 4862.721
+    feature_type: individual_line
+    wavelength_source: sdss_air_table
+    notes: Converted from the supplied AIR wavelength 4861.363 Angstrom.
+
+  OIII_4959:
+    label: '[O III] 4959'
+    preferred_arm: blue
+    enabled: true
+    rest_wavelength: 4960.295
+    feature_type: individual_line
+    wavelength_source: sdss_air_table
+
+  OIII_5007:
+    label: '[O III] 5007'
+    preferred_arm: blue
+    enabled: true
+    rest_wavelength: 5008.240
+    feature_type: individual_line
+    wavelength_source: sdss_air_table
+
+  OI_6300:
+    label: '[O I] 6300'
+    preferred_arm: red
+    enabled: true
+    rest_wavelength: 6302.046
+    feature_type: individual_line
+    wavelength_source: nist_oi
+
+  NII_6548:
+    label: '[N II] 6548'
+    preferred_arm: red
+    enabled: true
+    rest_wavelength: 6549.859
+    feature_type: individual_line
+    wavelength_source: notebook
+
+  Halpha:
+    label: Halpha
+    preferred_arm: red
+    enabled: true
+    rest_wavelength: 6564.613
+    feature_type: individual_line
+    wavelength_source: notebook
+    notes: >-
+      Converted directly from the source notebook AIR reference 6562.8 Angstrom
+      for reproducibility; not a revision of the reference wavelength.
+
+  NII_6583:
+    label: '[N II] 6583'
+    preferred_arm: red
+    enabled: true
+    rest_wavelength: 6585.269
+    feature_type: individual_line
+    wavelength_source: notebook
+
+  SII_6717:
+    label: '[S II] 6717'
+    preferred_arm: red
+    enabled: true
+    rest_wavelength: 6718.294
+    feature_type: individual_line
+    wavelength_source: sdss_air_table
+
+  SII_6731:
+    label: '[S II] 6731'
+    preferred_arm: red
+    enabled: true
+    rest_wavelength: 6732.678
+    feature_type: individual_line
+    wavelength_source: sdss_air_table

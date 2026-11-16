@@ -1,0 +1,55 @@
+# Reproducible initial analysis settings for MaNGA DR17 DRP LOGCUBE products.
+# Compatible with annular_redshift.pipeline._load_analysis_config(schema_version=1).
+# This config controls fitting; annulus geometry is built by manga_binning.py.
+# Wavelength windows and initial fit parameters are determined automatically.
+schema_version: 1
+config_id: manga_dr17_annular_auto_v1
+central_region: 1
+outer_region: 4
+
+# PROVISIONAL instrumental Gaussian sigma [km/s] for a first pipeline test.
+# MaNGA DR17 has an approximate instrumental sigma ~70 km/s (R~2000),
+# but the actual LSF changes with wavelength and position on the cube.
+# For scientific line-width measurements, use LOGCUBE LSFPOST / SPECRES
+# at the observed line wavelength rather than these fixed placeholders.
+# Values are SIGMA, not FWHM. They do NOT deconvolve fitted line widths.
+# In MaNGA, 'blue'/'red' are analysis routing labels inherited from SAMI,
+# not separate MaNGA LOGCUBE arms.
+instrumental_sigma_kms:
+  blue: 70.0
+  red: 70.0
+instrumental_resolution_source: "PROVISIONAL: MaNGA DR17 R~2000, sigma~70 km/s; replace with LOGCUBE LSFPOST/SPECRES for calibrated widths"
+
+# Select enabled catalogue lines of the requested preferred_arm.
+# The MaNGA catalogue MUST use VACUUM rest wavelengths (not SAMI air values).
+line_ids: null
+
+# Maintained for compatibility with the existing SAMI extraction stage.
+# The MaNGA loader has already combined spaxels into each annulus;
+# these tolerances only check repeated annular spectra.
+extraction:
+  rtol: 1.0e-5
+  atol: 1.0e-8
+
+# Keep initial fitting strategy identical to SAMI for controlled comparison.
+preparation:
+  search_half_width_kms: 600.0
+  initial_width_factor: 3.0
+  max_iterations: 8
+  convergence_fraction: 0.05
+  min_continuum_channels_per_side: 5
+  min_fit_channels: 7
+
+fitting:
+  max_evaluations: 10000
+
+continuum_sensitivity:
+  enabled: true
+  factors: [0.85, 1.0, 1.15]
+
+# Formal fitted-redshift errors are provisionally treated as independent.
+# Spatial noise cross-covariance between regions 1 and 4 was zero in the
+# four CORREL matrices for the TEST galaxy; this does not prove the absence
+# of common spectral systematics or PSF effects for all galaxies.
+# The current pipeline only supports covariance_z = 0.0.
+covariance_z: 0.0

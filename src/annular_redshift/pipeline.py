@@ -10,6 +10,7 @@ import yaml
 
 from .config import load_line_catalog, _UniqueKeySafeLoader
 from .loaders.sami import load_sami_annular_cube
+from .loaders.manga import load_manga_annular_cube
 from .extraction import extract_annular_spectrum
 from .curation import curate_spectrum
 from .preparation import prepare_line
@@ -89,6 +90,7 @@ def _load_analysis_config(path: str | Path) -> dict:
 def measure_cube(
     path: str | Path, *, line_catalog_path: str | Path,
     analysis_config_path: str | Path, arm: str | None = None,
+    survey: str = 'sami', z_initial: float | None = None,
 ) -> pd.DataFrame:
     """Measure enabled lines in both annuli of one SAMI spectral-arm cube.
 
@@ -129,6 +131,10 @@ def measure_cube(
     descriptive; numerical convergence does not certify unimodality.
     """
     path = Path(path).expanduser()
+    if survey not in ('sami', 'manga'):
+        raise ValueError("survey must be 'sami' or 'manga'.")
+    if survey == 'sami' and z_initial is not None:
+        raise ValueError('z_initial override is only supported for MaNGA.')
     config = _load_analysis_config(analysis_config_path)
     catalog = load_line_catalog(line_catalog_path)
     if arm is not None and arm not in ('blue', 'red'):
@@ -148,7 +154,8 @@ def measure_cube(
     ids = [key for key in ids if catalog['lines'][key]['preferred_arm'] == selected_arm]
     regions = (config['central_region'], config['outer_region'])
     details, rows = {}, []
-    provenance = {'analysis_config': deepcopy(config), 'line_catalog': deepcopy(catalog),
+    provenance = {'survey': survey, 'analysis_config': deepcopy(config),
+                  'line_catalog': deepcopy(catalog),
                   'source_path': str(path.resolve()), 'arm': selected_arm,
                   'analysis_sha256': sha256(Path(analysis_config_path).expanduser().read_bytes()).hexdigest(),
                   'catalog_sha256': sha256(Path(line_catalog_path).expanduser().read_bytes()).hexdigest(),
@@ -162,7 +169,9 @@ def measure_cube(
             for block in iter(lambda: stream.read(1024*1024), b''):
                 digest.update(block)
         provenance['source_sha256'] = digest.hexdigest()
-        cube = load_sami_annular_cube(path)
+        cube = (load_sami_annular_cube(path) if survey == 'sami'
+                else load_manga_annular_cube(path, arm=selected_arm,
+                                            z_initial=z_initial))
     except EXPECTED_FAILURES as exc:
         for key in ids:
             for region in regions:
@@ -248,6 +257,7 @@ def measure_cube(
 
 def measure_sample(
     paths, *, line_catalog_path: str | Path, analysis_config_path: str | Path,
+    survey: str = 'sami', arm: str | None = None,
 ) -> pd.DataFrame:
     """Run measure_cube for paths with standard blue/red SAMI filenames.
 
@@ -260,7 +270,8 @@ def measure_sample(
     rows, runs = [], []
     for path in paths:
         table = measure_cube(path, line_catalog_path=line_catalog_path,
-                             analysis_config_path=analysis_config_path)
+                             analysis_config_path=analysis_config_path,
+                             survey=survey, arm=arm)
         rows.extend(table.to_dict(orient='records'))
         runs.append(table.attrs)
     result = assemble_results_table(rows)
