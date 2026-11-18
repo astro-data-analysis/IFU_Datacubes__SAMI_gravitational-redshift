@@ -1,30 +1,33 @@
-# MaNGA selection calibrated from the three diagnostic notebooks.
-# These are analysis choices, not numerical thresholds published by Padilla et al.
+# MaNGA selection using the original SAMI annulus construction.
+# These are configurable implementation choices, not numeric thresholds
+# quoted from Padilla et al. (2023).
 schema_version: 1
-selection_id: manga_padilla_single_gaussian_v1
+selection_id: manga_sami_annuli_single_gaussian_v2
 orientation:
   min_ba: 0.70
 radial_coverage:
-  # Applied independently to annuli 1 and 4, at each measured line's nearest wavelength channel.
+  # Applied independently to the ORIGINAL SAMI-based annuli 1 and 4,
+  # at the spectral channel nearest each measured emission line.
   min_valid_fraction_by_annulus:
     1: 0.70
     4: 0.70
-  # The nominal ellipse-area ratio is an approximation (pixelization/geometry).
-  # It prevents high valid fractions in a nearly unobserved annulus.
+  # RETAINED FOR DIAGNOSTICS / COMPATIBILITY ONLY.
+  # Nominal ellipse-area ratio; it is NOT a criterion for spatial_pass,
+  # line acceptance, or the galaxy's scientific selection status.
+  # Do not confuse this approximation with the SAMI annulus definition.
   min_geometric_fraction_by_annulus:
     1: 0.70
     4: 0.70
 psf:
   # Operational meaning of 'do not touch': two FWHM disks centered on
-  # the nearest spaxels of the two annuli must not overlap.
+  # the nearest spaxels of annuli 1 and 4 must not overlap.
   min_separation_fwhm: 1.0
-  # Uses RFWHM for red and GFWHM for blue; these are approximations to line PSF.
+  # Uses RFWHM for red and GFWHM for blue; approximations to the line PSF.
 single_gaussian:
   core_half_width_sigma: 1.5
   residual_quantile_limit: 2.0
   min_core_channels: 5
   # Outlier fractions and wings are reported, NOT used to reject a line.
-  # In particular, this permits SII_6717 in annulus 1 in the test case.
   reject_covariance_invalid: true
   reject_parameter_at_bound: true
   shared_complexity_min_rejected_lines: 3

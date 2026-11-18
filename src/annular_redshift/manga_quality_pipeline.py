@@ -128,9 +128,13 @@ def measure_manga_quality_cube(
                 coverage = {"annulus": region, "valid_pass": False,
                             "valid_reason": "coverage_unavailable", "coverage_error": str(exc)}
             geom = geometry_by_ring[region]
-            spatial_pass = bool(coverage["valid_pass"] and geom["geometric_pass"] and psf["psf_pass"])
-            reasons = [x for x in (geom["geometric_reason"], coverage["valid_reason"],
-                                   psf["psf_reason"]) if x]
+            # Geometric coverage remains diagnostic; SAMI annuli are unchanged.
+            spatial_pass = bool(
+                coverage["valid_pass"] and psf["psf_pass"]
+            )
+            reasons = [
+                r for r in (coverage["valid_reason"], psf["psf_reason"]) if r
+            ]
             detail["spatial_pass"] = spatial_pass
             detail["spatial_reason"] = ";".join(reasons)
             coverage_rows.append({"plateifu": plateifu, "line_id": line_id,
