@@ -277,3 +277,6 @@ def measure_sample(
     result = assemble_results_table(rows)
     result.attrs['runs'] = runs
     return result
+
+# Opt-in MaNGA selection pipeline; legacy SAMI measure_cube unchanged.
+from .manga_quality_pipeline import measure_manga_quality_cube, measure_manga_quality_sample

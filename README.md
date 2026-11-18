@@ -70,3 +70,8 @@ python -m pip install -e ".[test,docs]"
 | `AnnularCube` | Flujo y varianza tridimensionales, eje espectral, etiquetas de anillos, unidades y metadatos de un brazo espectral. |
 | `Spectrum` | Flujo y varianza unidimensionales de una región, longitudes de onda, máscara opcional y metadatos. |
 
+
+
+## MaNGA selection criteria
+
+See [MaNGA quality selection](docs/MANGA_SELECTION.md) for the opt-in Padilla-based gates.
