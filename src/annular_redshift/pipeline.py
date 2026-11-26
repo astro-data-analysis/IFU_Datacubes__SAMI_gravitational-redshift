@@ -10,10 +10,10 @@ import yaml
 
 from .config import load_line_catalog, _UniqueKeySafeLoader
 from .loaders.sami import load_sami_annular_cube
-from .loaders.manga import load_manga_annular_cube
+from .loaders.manga import load_manga_annular_cube, lsfpost_sigma_at
 from .extraction import extract_annular_spectrum
 from .curation import curate_spectrum
-from .preparation import prepare_line
+from .preparation import prepare_line, predict_line_position
 from .fitting import fit_emission_line
 from .uncertainties import summarize_fit_uncertainties, evaluate_continuum_sensitivity
 from .redshift import compute_redshift, compute_delta_redshift, compute_delta_velocity
@@ -204,9 +204,20 @@ def measure_cube(
             spectrum = spectra[region]
             stage = 'preparation'
             try:
+                if survey == 'manga':
+                    # The SAMI-shaped MaNGA loader stores LSFPOST by annulus;
+                    # extract the proper series for this same fitted region.
+                    spectrum.metadata['lsfpost_sigma_median_A'] = (
+                        spectrum.metadata['lsfpost_sigma_median_A_by_region'][region])
+                    spectrum.metadata['lsfpost_n_valid'] = (
+                        spectrum.metadata['lsfpost_n_valid_by_region'][region])
+                    sigma_kw = {'instrumental_sigma_angstrom': lsfpost_sigma_at(
+                        spectrum, predict_line_position(spectrum, catalog, key))}
+                else:
+                    sigma_kw = {'instrumental_sigma_kms':
+                                config['instrumental_sigma_kms'][selected_arm]}
                 prepared = prepare_line(spectrum, catalog, key,
-                    instrumental_sigma_kms=config['instrumental_sigma_kms'][selected_arm],
-                    **config['preparation'])
+                    **sigma_kw, **config['preparation'])
                 result['prepared'] = prepared
                 stage = 'fitting'
                 result['fit'] = fit_emission_line(spectrum, prepared, **config['fitting'])

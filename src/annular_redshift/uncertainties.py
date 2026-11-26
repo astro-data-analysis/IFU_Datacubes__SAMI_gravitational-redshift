@@ -129,7 +129,7 @@ def evaluate_continuum_sensitivity(
         if key != prepared['line_id']:
             values = line.get('components', [line.get('rest_wavelength')])
             neighbors.extend(x*conversion*(1+spectrum.z_initial) for x in values if x is not None)
-    guard = max(3*expected*options['instrumental_sigma_kms']/C_KM_S, 4*reference['sigma'])
+    guard = max(3*options['instrumental_sigma_angstrom'], 4*reference['sigma'])
     variants, seen, measurements = [], set(), []
     names = (*ORDER, 'integrated_flux', 'fwhm')
     for factor in factors:

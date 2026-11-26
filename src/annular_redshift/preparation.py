@@ -135,7 +135,8 @@ def fit_continuum(spectrum: Spectrum, mask: np.ndarray, reference: float) -> dic
 
 def prepare_line(
     spectrum: Spectrum, catalog: dict, line_id: str, *,
-    instrumental_sigma_kms: float,
+    instrumental_sigma_kms: float | None = None,
+    instrumental_sigma_angstrom: float | None = None,
     search_half_width_kms: float = 600.0,
     initial_width_factor: float = 3.0,
     max_iterations: int = 8,
@@ -153,10 +154,13 @@ def prepare_line(
         Validated output of load_line_catalog.
     line_id : str
         Enabled individual-line identifier, such as 'Halpha'.
-    instrumental_sigma_kms : float
-        Positive instrumental Gaussian SIGMA in km/s at the target line,
-        not FWHM or resolving power. Supply it from the instrument calibration;
-        it is not inferred from a filename. Use consistent inputs for both annuli.
+    instrumental_sigma_kms : float, optional
+        Original SAMI-compatible Gaussian instrumental sigma [km/s].
+    instrumental_sigma_angstrom : float, optional
+        Alternative measured Gaussian instrumental sigma [Angstrom] at the
+        observed line. Used by MaNGA with LOGCUBE LSFPOST. Supply EXACTLY
+        ONE of the two instrumental-sigma arguments. No line is convolved
+        or deconvolved in this preparation step.
     search_half_width_kms : float
         General maximum center-search offset from the catalogue prediction.
     initial_width_factor : float
@@ -198,8 +202,9 @@ def prepare_line(
     fixed windows. Broad neighbours, stellar absorption and unlisted lines can
     still contaminate the continuum; final diagnostics must assess that risk.
     """
-    for name, value in [('instrumental_sigma_kms', instrumental_sigma_kms),
-                        ('search_half_width_kms', search_half_width_kms),
+    if (instrumental_sigma_kms is None) == (instrumental_sigma_angstrom is None):
+        raise ValueError("Specify exactly one instrumental sigma, in km/s or Angstrom")
+    for name, value in [('search_half_width_kms', search_half_width_kms),
                         ('initial_width_factor', initial_width_factor),
                         ('convergence_fraction', convergence_fraction)]:
         if not np.isfinite(value) or value <= 0:
@@ -217,8 +222,13 @@ def prepare_line(
         raise ValueError('A finite, strictly monotonic wavelength grid is required.')
     if not wave.min() < expected < wave.max():
         raise ValueError('Expected line is outside usable spectral coverage.')
+    instrument_input = (instrumental_sigma_angstrom if instrumental_sigma_angstrom is not None
+                        else instrumental_sigma_kms)
+    if not np.isfinite(instrument_input) or instrument_input <= 0:
+        raise ValueError("Instrumental Gaussian sigma must be finite and positive")
     step = float(np.median(np.abs(np.diff(wave))))
-    instrument_sigma = expected * instrumental_sigma_kms / C_KM_S
+    instrument_sigma = (float(instrumental_sigma_angstrom) if instrumental_sigma_angstrom is not None
+                        else expected * float(instrumental_sigma_kms) / C_KM_S)
     min_sigma = max(instrument_sigma, step / 2)
     search_width = expected * search_half_width_kms / C_KM_S
     max_sigma = search_width / 2
@@ -294,6 +304,9 @@ def prepare_line(
         'iterations': iteration+1,
         'window_reference': {'center': center, 'sigma': sigma},
         'options': {'instrumental_sigma_kms': instrumental_sigma_kms,
+                    'instrumental_sigma_angstrom': float(instrument_sigma),
+                    'instrumental_sigma_source': ('LSFPOST-representative' if instrumental_sigma_angstrom is not None
+                                                  else 'config-fixed-km/s'),
                     'search_half_width_kms': search_half_width_kms,
                     'initial_width_factor': initial_width_factor,
                     'max_iterations': max_iterations, 'convergence_fraction': convergence_fraction,

@@ -1,0 +1,28 @@
+# MaNGA DR17 LOGCUBE. LSFPOST replaces fixed resolution in the MaNGA runner.
+# Legacy sigma keys are retained because _load_analysis_config requires them.
+# The MaNGA code paths in this patch IGNORE the legacy fixed values.
+schema_version: 1
+config_id: manga_dr17_annular_lsfpost_v2
+central_region: 1
+outer_region: 4
+instrumental_sigma_kms:
+  blue: 70.0
+  red: 70.0
+instrumental_resolution_source: "MaNGA: LOGCUBE LSFPOST median sigma [Angstrom] of valid contributing spaxels per annulus at nearest expected line channel; legacy km/s fields ignored"
+line_ids: null
+extraction:
+  rtol: 1.0e-5
+  atol: 1.0e-8
+preparation:
+  search_half_width_kms: 600.0
+  initial_width_factor: 3.0
+  max_iterations: 8
+  convergence_fraction: 0.05
+  min_continuum_channels_per_side: 5
+  min_fit_channels: 7
+fitting:
+  max_evaluations: 10000
+continuum_sensitivity:
+  enabled: true
+  factors: [0.85, 1.0, 1.15]
+covariance_z: 0.0

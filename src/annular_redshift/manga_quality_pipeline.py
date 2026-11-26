@@ -14,7 +14,7 @@ from scipy.ndimage import shift
 from .config import load_line_catalog
 from .curation import curate_spectrum
 from .fitting import fit_emission_line
-from .loaders.manga import load_manga_annular_spectra
+from .loaders.manga import load_manga_annular_spectra, lsfpost_sigma_at
 from .manga_quality import (
     gaussian_core_check, load_selection_config, orientation_check,
     psf_separation_check, spatial_geometry_diagnostic, spectral_coverage_check,
@@ -146,7 +146,8 @@ def measure_manga_quality_cube(
             stage = "preparation"
             try:
                 prepared = prepare_line(spectrum, catalog, line_id,
-                                        instrumental_sigma_kms=analysis["instrumental_sigma_kms"][arm],
+                                        instrumental_sigma_angstrom=lsfpost_sigma_at(
+                                            spectrum, predict_line_position(spectrum, catalog, line_id)),
                                         **analysis["preparation"])
                 stage = "fitting"
                 fit = fit_emission_line(spectrum, prepared, **analysis["fitting"])

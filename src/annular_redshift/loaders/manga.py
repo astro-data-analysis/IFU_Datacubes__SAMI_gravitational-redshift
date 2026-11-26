@@ -48,6 +48,31 @@ class _Annuli:
     flux_unit: str | None
 
 
+def lsfpost_sigma_at(spectrum: Spectrum, expected_wavelength: float) -> float:
+    """Representative post-pixel MaNGA LSF sigma [Angstrom] at a line.
+
+    Read the median of the *valid contributing* spaxels at the nearest
+    LOGCUBE wavelength channel from Spectrum metadata. This is a robust
+    preparation/bound-setting approximation, NOT the exact effective LSF
+    of a summed emission line and NOT a convolution/deconvolution model.
+    Fail rather than silently falling back to a constant resolution.
+    """
+    if not np.isfinite(expected_wavelength):
+        raise ValueError("Expected wavelength must be finite for LSFPOST lookup")
+    wave = np.asarray(spectrum.wavelength, dtype=float)
+    med = np.asarray(spectrum.metadata.get("lsfpost_sigma_median_A"), dtype=float)
+    n = np.asarray(spectrum.metadata.get("lsfpost_n_valid"))
+    if wave.ndim != 1 or med.shape != wave.shape or n.shape != wave.shape:
+        raise ValueError("Missing/inconsistent MaNGA LSFPOST metadata")
+    if not wave[0] <= expected_wavelength <= wave[-1]:
+        raise ValueError("Emission line is outside the LOGCUBE wavelength range")
+    idx = int(np.argmin(np.abs(wave - expected_wavelength)))
+    sigma = float(med[idx])
+    if not np.isfinite(sigma) or sigma <= 0 or n[idx] < 1:
+        raise ValueError("No valid LSFPOST measurement near the expected line")
+    return sigma
+
+
 def _read_correlation(hdul: fits.HDUList, ext: str, shape: tuple[int, int]) -> tuple[sparse.csr_matrix, float]:
     """Reconstruct symmetric spatial R from MaNGA's (x,y) table indices.
 
@@ -155,6 +180,24 @@ def _read_products(path: str | Path, *, z_initial: float | None,
                  & (ivar_pix > 0) & (mask_pix == 0))
         del mask_pix
 
+        # The DR17 LSFPOST extension gives post-pixel Gaussian sigma [Angstrom]
+        # for every wavelength and spaxel. Retain one *representative* value
+        # per annulus/channel from those spaxels that enter the flux average.
+        # This does not construct a flux-weighted effective line profile.
+        if "LSFPOST" not in hdul or hdul["LSFPOST"].data.shape != flux_hdu.data.shape:
+            raise ValueError("MaNGA LOGCUBE is missing a compatible LSFPOST extension")
+        lsf_pix = np.asarray(hdul["LSFPOST"].data[:, selection], dtype=float)
+        lsf_by_ring = {}
+        for region in REGIONS:
+            use = valid & (labels[None, :] == region) & np.isfinite(lsf_pix) & (lsf_pix > 0)
+            n_lsf = np.sum(use, axis=1)
+            with warnings.catch_warnings():
+                warnings.simplefilter("ignore", RuntimeWarning)
+                med_lsf = np.nanmedian(np.where(use, lsf_pix, np.nan), axis=1)
+            med_lsf[n_lsf == 0] = np.nan
+            lsf_by_ring[region] = (med_lsf, n_lsf)
+        del lsf_pix
+
         n_valid, mean_flux, weighted_sigmas = {}, {}, {}
         sigma_pix = np.divide(1.0, np.sqrt(np.maximum(ivar_pix, 0)),
                               out=np.zeros_like(ivar_pix), where=valid)
@@ -247,6 +290,10 @@ def _read_products(path: str | Path, *, z_initial: float | None,
             "original_spatial_shape": spatial_shape,
             "bin_mask_original": bin_mask,
             "n_valid_by_region": {k: v.copy() for k, v in n_valid.items()},
+            "lsfpost_source": "DR17 LOGCUBE LSFPOST; post-pixel sigma in Angstrom",
+            "lsfpost_definition": "median of valid contributing spaxels per wavelength/annulus; approximation for fitting bounds, not a convolution",
+            "lsfpost_sigma_median_A_by_region": {r: lsf_by_ring[r][0].copy() for r in REGIONS},
+            "lsfpost_n_valid_by_region": {r: lsf_by_ring[r][1].copy() for r in REGIONS},
         }
         return _Annuli(
             wavelength=wave, flux=mean_flux,
@@ -278,6 +325,8 @@ def load_manga_annular_spectra(
     for region in REGIONS:
         meta = dict(annuli.metadata)
         meta["n_valid_spaxels"] = annuli.n_valid[region].copy()
+        meta["lsfpost_sigma_median_A"] = annuli.metadata["lsfpost_sigma_median_A_by_region"][region].copy()
+        meta["lsfpost_n_valid"] = annuli.metadata["lsfpost_n_valid_by_region"][region].copy()
         meta["extraction"] = {"method": "MaNGA_spaxel_mean_with_spatial_covariance",
                               "region_id": region,
                               "n_spaxels": int((annuli.original_bin_mask == region).sum())}
