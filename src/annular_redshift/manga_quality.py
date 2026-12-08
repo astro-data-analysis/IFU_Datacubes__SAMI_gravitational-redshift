@@ -26,8 +26,8 @@ def load_selection_config(path):
     frac(cfg["orientation"]["min_ba"], "orientation.min_ba")
     for key in ("min_valid_fraction_by_annulus", "min_geometric_fraction_by_annulus"):
         cut = cfg["radial_coverage"][key]
-        if not isinstance(cut, dict) or set(map(int, cut)) != {1, 4}:
-            raise ValueError(f"{key} must define annuli 1 and 4")
+        if not isinstance(cut, dict) or set(map(int, cut)) != {1, 3}:
+            raise ValueError(f"{key} must define annuli 1 and 3")
         for k, value in cut.items():
             frac(value, f"{key}.{k}")
         cfg["radial_coverage"][key] = {int(k): float(v) for k, v in cut.items()}
@@ -74,7 +74,7 @@ def spatial_geometry_diagnostic(bin_mask, geometry, cfg):
     if mask.ndim != 2 or not 0 < q <= 1 or len(edges) < 5:
         raise ValueError("Invalid original MaNGA annulus geometry")
     results = {}
-    for ring in (1, 4):
+    for ring in (1, 3):
         n = int(np.sum(mask == ring))
         a = float(np.pi * q * (edges[ring]**2 - edges[ring-1]**2))
         frac = float(min(1., n/a)) if a > 0 else float("nan")
@@ -106,14 +106,14 @@ def spectral_coverage_check(region, wavelength, spectrum, cfg):
             "valid_reason": "" if passed else "insufficient_valid_spaxels_at_line"}
 
 
-def psf_separation_check(bin_mask, fwhm_arcsec, cfg, *, pixel_scale_arcsec=0.5):
+def psf_separation_check(bin_mask, fwhm_arcsec, cfg, *, pixel_scale_arcsec=0.5, outer_region=3):
     """Require nearest centers of annular pixels >= factor * FWHM.
 
     The nonoverlap of two FWHM disks is an *operational* screening choice.
     It does not prove zero PSF-wing or extended-source cross contamination.
     """
     central = np.argwhere(np.asarray(bin_mask) == 1)
-    outer = np.argwhere(np.asarray(bin_mask) == 4)
+    outer = np.argwhere(np.asarray(bin_mask) == outer_region)
     try:
         fwhm = float(fwhm_arcsec)
     except (TypeError, ValueError):

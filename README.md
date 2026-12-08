@@ -7,7 +7,7 @@ espectros anulares SAMI y sus diferencias entre regiones.
 
 
 La configuración acordada utiliza `BIN_MASK=1` como región central y
-`BIN_MASK=4` como región externa.
+`BIN_MASK=3` como región externa.
 
 ## Requisitos
 
@@ -75,3 +75,7 @@ python -m pip install -e ".[test,docs]"
 ## MaNGA selection criteria
 
 See [MaNGA quality selection](docs/MANGA_SELECTION.md) for the opt-in Padilla-based gates.
+
+
+> **Current default (1–3):** use the original central annulus 1 and outer annulus 3.
+> Historical 1–4 products must be regenerated; see `docs/ANNULUS_1_3_CONVENTION.md`.

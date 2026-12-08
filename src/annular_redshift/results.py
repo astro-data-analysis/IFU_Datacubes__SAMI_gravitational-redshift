@@ -64,7 +64,7 @@ def build_result_row(
     comparison, velocity : dict, optional
         Outputs of compute_delta_redshift and compute_delta_velocity for
         this galaxy/line. Store them ONLY on central region 1, with outer
-        region 4 as reference. The outer row retains its own line measurement
+        region 3 as reference. The outer row retains its own line measurement
         and leaves comparison values missing; it is not a second delta-z.
     failure_stage, failure_reason : str, optional
         Supply both to record a failed processing stage. Earlier successful
@@ -170,18 +170,18 @@ def build_result_row(
             row[column+'_continuum_dispersion'] = continuum_sensitivity['dispersion'][name]
     if comparison_failure_reason:
         row['comparison_status'] = 'failed'
-        row['reference_region_id'] = 4
+        row['reference_region_id'] = 3
     if comparison is not None:
         if redshift is None:
             raise ValueError('A central comparison requires the central redshift result.')
         _check_identity(comparison, galaxy_id, region_id, line_id, 'Comparison')
-        if comparison['central_region_id'] != 1 or comparison['outer_region_id'] != 4:
-            raise ValueError('Expected central 1 and outer 4 in the comparison.')
+        if comparison['central_region_id'] != 1 or comparison['outer_region_id'] != 3:
+            raise ValueError('Expected central 1 and outer 3 in the comparison.')
         if comparison['catalog_id'] != row['catalog_id']:
             raise ValueError('Comparison catalogue disagrees with fit.')
         if not np.isclose(comparison['z_central'], row['z'], rtol=1e-12, atol=1e-15):
             raise ValueError('Comparison has a different central redshift.')
-        row.update(reference_region_id=4, comparison_status='computed',
+        row.update(reference_region_id=3, comparison_status='computed',
                    z_reference_region=comparison['z_outer'],
                    comparison_frame_verified=comparison['spectral_frame_verified'])
         for key in ('delta_z', 'delta_z_error_fit', 'covariance_z'):

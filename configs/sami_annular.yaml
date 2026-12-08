@@ -1,9 +1,9 @@
 # Reproducible analysis settings for SAMI annular products.
 # Wavelength windows and initial fit parameters are determined automatically.
 schema_version: 1
-config_id: sami_annular_auto_v1
+config_id: sami_annular_auto_v1_ann13
 central_region: 1
-outer_region: 4
+outer_region: 3
 
 # Approximate Gaussian instrumental sigma values quoted in Section 3 of
 # Padilla et al. (2023). These are not object-specific LSF calibrations.
