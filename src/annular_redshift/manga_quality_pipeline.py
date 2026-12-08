@@ -28,20 +28,20 @@ from .uncertainties import summarize_fit_uncertainties
 EXCEPTIONS = (ValueError, RuntimeError, KeyError, OSError, np.linalg.LinAlgError)
 
 
-def _point_psf_fraction(rpsf, mask, x_center, y_center):
+def _point_psf_fraction(rpsf, mask, x_center, y_center, regions=(1, 3)):
     """Diagnostic ONLY: integral of a centered point-source PSF in each ring."""
     if rpsf is None or rpsf.ndim != 2 or rpsf.shape != mask.shape:
-        return {1: float('nan'), 4: float('nan')}
+        return dict.fromkeys(regions, float('nan'))
     psf = np.where(np.isfinite(rpsf) & (rpsf > 0), rpsf, 0.0)
     total = psf.sum()
     if total <= 0:
-        return {1: float('nan'), 4: float('nan')}
+        return dict.fromkeys(regions, float('nan'))
     yy, xx = np.indices(psf.shape)
     yc, xc = (float((yy*psf).sum()/total), float((xx*psf).sum()/total))
     p = shift(psf, (y_center-yc, x_center-xc), order=1, mode="constant", cval=0.0,
               prefilter=False)
     p /= max(p.sum(), 1e-30)
-    return {r: float(p[mask == r].sum()) for r in (1, 4)}
+    return {r: float(p[mask == r].sum()) for r in regions}
 
 
 def measure_manga_quality_cube(
@@ -94,7 +94,7 @@ def measure_manga_quality_cube(
 
     # Reuses original full-resolution, covariance-aware loader, MASK and binning.
     spectra = load_manga_annular_spectra(cube_path, z_initial=z_initial, arm=arm)
-    spectra = {r: curate_spectrum(spectra[r]) for r in (1, 4)}
+    spectra = {r: curate_spectrum(spectra[r]) for r in (1, 3)}
     mask = np.asarray(spectra[1].metadata["bin_mask_original"])
     geometry = spectra[1].metadata["annulus_geometry"]
     geometry_by_ring = spatial_geometry_diagnostic(mask, geometry, selection)
@@ -116,7 +116,7 @@ def measure_manga_quality_cube(
     details_by_line = {}
     for line_id in ids:
         details_by_line[line_id] = {}
-        for region in (1, 4):
+        for region in (1, 3):
             spectrum = spectra[region]
             detail = {"line_id": line_id, "annulus": region, "fit": None,
                       "redshift": None, "fit_uncertainties": None, "failure_stage": "",
@@ -172,31 +172,31 @@ def measure_manga_quality_cube(
             detail["selection_status"], detail["selection_reason"] = state, reason
             details_by_line[line_id][region] = detail
 
-        d1, d4 = details_by_line[line_id][1], details_by_line[line_id][4]
-        if all(d["selection_status"] == "accept" for d in (d1, d4)):
+        d1, d3 = details_by_line[line_id][1], details_by_line[line_id][3]
+        if all(d["selection_status"] == "accept" for d in (d1, d3)):
             pair_status, pair_reason = "keep_line", ""
-        elif any(d["selection_status"] in ("reject", "fit_failed") for d in (d1, d4)):
+        elif any(d["selection_status"] in ("reject", "fit_failed") for d in (d1, d3)):
             pair_status, pair_reason = "exclude_line", ";".join(
                 f"annulus_{r}:{details_by_line[line_id][r]['selection_reason']}"
-                for r in (1, 4) if details_by_line[line_id][r]["selection_reason"])
+                for r in (1, 3) if details_by_line[line_id][r]["selection_reason"])
         else:
             pair_status, pair_reason = "pending_review", "insufficient_gaussian_core_channels"
         comparison = velocity = None
         if pair_status == "keep_line":
             try:
-                comparison = compute_delta_redshift(d1["redshift"], d4["redshift"])
+                comparison = compute_delta_redshift(d1["redshift"], d3["redshift"])
                 velocity = compute_delta_velocity(comparison["delta_z"], comparison["delta_z_error_fit"], z_initial)
             except EXCEPTIONS as exc:
                 pair_status, pair_reason = "exclude_line", f"comparison_failure: {exc}"
                 comparison = velocity = None
         pair_rows.append({"plateifu": plateifu, "line_id": line_id,
                           "annulus_1_decision": d1["selection_status"],
-                          "annulus_4_decision": d4["selection_status"],
+                          "annulus_3_decision": d3["selection_status"],
                           "pair_status": pair_status, "pair_reason": pair_reason,
                           "selected_delta_z": comparison["delta_z"] if comparison else np.nan,
                           "selected_delta_z_error_fit": comparison["delta_z_error_fit"] if comparison else np.nan,
                           "selected_delta_v_km_s": velocity["delta_v_km_s"] if velocity else np.nan})
-        for region, detail in ((1, d1), (4, d4)):
+        for region, detail in ((1, d1), (3, d3)):
             # build_result_row retains all original fit uncertainties and fields.
             note = None
             if region == 1 and comparison is None:
@@ -228,17 +228,17 @@ def measure_manga_quality_cube(
     pairs = pd.DataFrame(pair_rows)
     coverage = pd.DataFrame(coverage_rows)
     reject_counts = {r: sum(details_by_line[l][r]["gaussian"]["gaussian_status"] == "reject"
-                            for l in ids) for r in (1, 4)}
+                            for l in ids) for r in (1, 3)}
     shared = any(n >= selection["single_gaussian"]["shared_complexity_min_rejected_lines"]
                  for n in reject_counts.values())
     n_kept = int((pairs["pair_status"] == "keep_line").sum()) if len(pairs) else 0
     galaxy = pd.DataFrame([{**galaxy_base, **psf,
-                            "point_psf_fraction_annulus_4": psf_fractions[4],
+                            "point_psf_fraction_annulus_3": psf_fractions[3],
                             "annulus_1_geometric_fraction_approx": geometry_by_ring[1]["geometric_fraction_approx"],
-                            "annulus_4_geometric_fraction_approx": geometry_by_ring[4]["geometric_fraction_approx"],
+                            "annulus_3_geometric_fraction_approx": geometry_by_ring[3]["geometric_fraction_approx"],
                             "n_lines_kept": n_kept,
                             "n_gaussian_rejected_annulus_1": reject_counts[1],
-                            "n_gaussian_rejected_annulus_4": reject_counts[4],
+                            "n_gaussian_rejected_annulus_3": reject_counts[3],
                             "shared_profile_complexity_candidate": shared,
                             "galaxy_status": "has_usable_lines" if n_kept else "no_usable_lines"}])
     measurements.attrs.update({"selection_config": selection,

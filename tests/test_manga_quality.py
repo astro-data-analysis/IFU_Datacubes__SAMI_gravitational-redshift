@@ -43,22 +43,22 @@ def test_reject_distorted_core():
 def test_coverage_and_geometry():
     mask = np.zeros((42, 42), dtype=int)
     mask[19:23, 19:23] = 1
-    mask[19:24, 33:38] = 4
+    mask[19:24, 33:38] = 3
     geometry = {"radial_edges_pix": [0., 3., 7., 10., 14.], "epsilon": .2}
     geo = module.spatial_geometry_diagnostic(mask, geometry, conf)
-    assert not geo[4]["geometric_pass"]
+    assert not geo[3]["geometric_pass"]
     spec = SimpleNamespace(wavelength=np.array([6000., 6808., 7000.]),
-                           metadata={"n_valid_by_region": {1: [16, 13, 16], 4: [25, 16, 25]},
+                           metadata={"n_valid_by_region": {1: [16, 13, 16], 3: [25, 16, 25]},
                                      "bin_mask_original": mask})
     cov1 = module.spectral_coverage_check(1, 6808., spec, conf)
-    cov4 = module.spectral_coverage_check(4, 6808., spec, conf)
-    assert cov1["valid_pass"] and not cov4["valid_pass"]
+    cov3 = module.spectral_coverage_check(3, 6808., spec, conf)
+    assert cov1["valid_pass"] and not cov3["valid_pass"]
 
 
 def test_psf_nonoverlap():
     mask = np.zeros((30, 30), dtype=int)
     mask[10, 10] = 1
-    mask[10, 18] = 4
+    mask[10, 18] = 3
     good = module.psf_separation_check(mask, 2.42, conf)
     assert good["psf_pass"] and good["min_separation_arcsec"] == 4.0
     poor = module.psf_separation_check(mask, 4.2, conf)

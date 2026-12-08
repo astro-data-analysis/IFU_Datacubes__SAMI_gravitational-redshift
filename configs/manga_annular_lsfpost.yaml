@@ -2,9 +2,9 @@
 # Legacy sigma keys are retained because _load_analysis_config requires them.
 # The MaNGA code paths in this patch IGNORE the legacy fixed values.
 schema_version: 1
-config_id: manga_dr17_annular_lsfpost_v2
+config_id: manga_dr17_annular_lsfpost_v2_ann13
 central_region: 1
-outer_region: 4
+outer_region: 3
 instrumental_sigma_kms:
   blue: 70.0
   red: 70.0

@@ -28,7 +28,7 @@ from ..data_models import AnnularCube, Spectrum
 from ..manga_binning import build_sami_style_annuli
 
 BANDS = ("GCORREL", "RCORREL", "ICORREL", "ZCORREL")
-REGIONS = (1, 4)
+REGIONS = (1, 3)
 BLUE_WINDOW = (3650.0, 5800.0)
 
 
@@ -39,8 +39,8 @@ class _Annuli:
     variance: dict[int, np.ndarray]
     n_valid: dict[int, np.ndarray]
     original_bin_mask: np.ndarray
-    covariance_14: np.ndarray
-    correlation_14: np.ndarray
+    covariance_13: np.ndarray
+    correlation_13: np.ndarray
     metadata: dict[str, Any]
     galaxy_id: str | None
     z_initial: float | None
@@ -124,7 +124,7 @@ def _galaxy_id(path: Path, header: fits.Header) -> str | None:
 
 
 def _read_products(path: str | Path, *, z_initial: float | None,
-                   arm: str | None, blue_window: tuple[float, float]) -> _Annuli:
+                   arm: str | None, blue_window: tuple[float, float], regions=REGIONS) -> _Annuli:
     path = Path(path).expanduser()
     if arm not in (None, "red", "blue"):
         raise ValueError("arm must be 'red', 'blue' or None")
@@ -167,10 +167,10 @@ def _read_products(path: str | Path, *, z_initial: float | None,
         bin_mask = np.asarray(geometry.bin_mask, dtype=int).copy()
         if bin_mask.shape != spatial_shape:
             raise ValueError("Annulus map shape disagrees with the MaNGA cube")
-        if any(not np.any(bin_mask == r) for r in REGIONS):
-            raise ValueError("The requested annuli (1, 4) are not both present")
+        if regions == REGIONS and any(not np.any(bin_mask == r) for r in regions):
+            raise ValueError("The requested annuli (1, 3) are not both present")
 
-        selection = np.isin(bin_mask, REGIONS)
+        selection = np.isin(bin_mask, regions)
         selected_flat = np.flatnonzero(selection.ravel(order="C"))
         labels = bin_mask.ravel(order="C")[selected_flat]
         flux_pix = np.asarray(flux_hdu.data[:, selection], dtype=float)
@@ -188,7 +188,7 @@ def _read_products(path: str | Path, *, z_initial: float | None,
             raise ValueError("MaNGA LOGCUBE is missing a compatible LSFPOST extension")
         lsf_pix = np.asarray(hdul["LSFPOST"].data[:, selection], dtype=float)
         lsf_by_ring = {}
-        for region in REGIONS:
+        for region in regions:
             use = valid & (labels[None, :] == region) & np.isfinite(lsf_pix) & (lsf_pix > 0)
             n_lsf = np.sum(use, axis=1)
             with warnings.catch_warnings():
@@ -202,7 +202,7 @@ def _read_products(path: str | Path, *, z_initial: float | None,
         sigma_pix = np.divide(1.0, np.sqrt(np.maximum(ivar_pix, 0)),
                               out=np.zeros_like(ivar_pix), where=valid)
         safe_flux = np.where(valid, flux_pix, 0.0)
-        for region in REGIONS:
+        for region in regions:
             active = valid & (labels[None, :] == region)
             n = active.sum(axis=1)
             w = np.divide(active.astype(float), n[:, None],
@@ -211,10 +211,10 @@ def _read_products(path: str | Path, *, z_initial: float | None,
             f[n == 0] = np.nan
             n_valid[region] = n
             mean_flux[region] = f
-            weighted_sigmas[region] = (w * sigma_pix).T  # [spaxel, wave]
+            weighted_sigmas[region] = (w[:, labels == region] * sigma_pix[:, labels == region]).T  # [spaxel, wave]
         del safe_flux, sigma_pix, flux_pix, ivar_pix, valid
 
-        v1, v4 = weighted_sigmas[1], weighted_sigmas[4]
+        v1, v3 = weighted_sigmas[1], weighted_sigmas[3]
         anchors = []
         nonzero_cross = {}
         for ext in BANDS:
@@ -222,14 +222,15 @@ def _read_products(path: str | Path, *, z_initial: float | None,
             R = full_R[selected_flat][:, selected_flat].tocsr()
             del full_R
             sub1 = np.flatnonzero(labels == 1)
-            sub4 = np.flatnonzero(labels == 4)
-            nonzero_cross[ext] = int(R[sub1][:, sub4].nnz)
-            Rv1, Rv4 = R @ v1, R @ v4
-            # R includes diagonal unity, hence these are total variances.
-            var1 = np.einsum("ij,ij->j", v1, Rv1)
-            var4 = np.einsum("ij,ij->j", v4, Rv4)
-            cov = np.einsum("ij,ij->j", v1, Rv4)
-            anchors.append((bbwave, np.stack((var1, var4, cov), axis=-1)))
+            sub3 = np.flatnonzero(labels == 3)
+            nonzero_cross[ext] = int(R[sub1][:, sub3].nnz)
+            variances = []
+            for region in regions:
+                ix = np.flatnonzero(labels == region)
+                v = weighted_sigmas[region]
+                variances.append(np.einsum("ij,ij->j", v, R[ix][:, ix] @ v))
+            cov = np.einsum("ij,ij->j", v1, R[sub1][:, sub3] @ v3)
+            anchors.append((bbwave, np.stack([*variances, cov], axis=-1)))
         anchors.sort(key=lambda item: item[0])
         band_waves = np.array([a[0] for a in anchors])
         if np.any(np.diff(band_waves) <= 0):
@@ -245,12 +246,10 @@ def _read_products(path: str | Path, *, z_initial: float | None,
         indices = np.arange(wave.size)
         combined = ((1.0 - a[:, None]) * anchor_cov[lo, indices]
                     + a[:, None] * anchor_cov[hi, indices])
-        var1, var4, cov14 = combined.T
-        for var in (var1, var4):
+        cov13 = combined[:, -1]
+        for region, var in zip(regions, combined.T):
             if np.any(var < -1e-9):
-                raise ValueError("Negative propagated variance: check CORREL indices")
-        var1, var4 = np.maximum(var1, 0.0), np.maximum(var4, 0.0)
-        for region, var in ((1, var1), (4, var4)):
+                raise ValueError("Negative propagated variance")
             variance = np.array(var, copy=True)
             variance[n_valid[region] == 0] = np.nan
             # Zero variance cannot form a finite least-squares weight.
@@ -259,10 +258,10 @@ def _read_products(path: str | Path, *, z_initial: float | None,
                 variance[n_valid[region] > 0], np.nan)
             weighted_sigmas[region] = variance
 
-        den = np.sqrt(var1 * var4)
-        rho14 = np.divide(cov14, den, out=np.full(wave.shape, np.nan),
+        den = np.sqrt(weighted_sigmas[1] * weighted_sigmas[3])
+        rho13 = np.divide(cov13, den, out=np.full(wave.shape, np.nan),
                           where=(den > 0))
-        if np.any(np.abs(rho14[np.isfinite(rho14)]) > 1.001):
+        if np.any(np.abs(rho13[np.isfinite(rho13)]) > 1.001):
             raise ValueError("Inter-annulus noise correlation exceeds unity")
 
         if z_initial is None and "NSA_Z" in header:
@@ -276,9 +275,9 @@ def _read_products(path: str | Path, *, z_initial: float | None,
             "validity": "finite FLUX, finite IVAR > 0, MASK == 0",
             "variance_method": "griz sparse spatial CORREL, linear wavelength interpolation",
             "spectral_covariance_included": False,
-            "spatial_correlations_between_1_and_4": nonzero_cross,
-            "covariance_14_flux": cov14.copy(),
-            "rho_14_flux": rho14.copy(),
+            "spatial_correlations_between_1_and_3": nonzero_cross,
+            "covariance_13_flux": cov13.copy(),
+            "rho_13_flux": rho13.copy(),
             "annulus_geometry": {
                 "x_center": float(geometry.x_center),
                 "y_center": float(geometry.y_center),
@@ -292,14 +291,14 @@ def _read_products(path: str | Path, *, z_initial: float | None,
             "n_valid_by_region": {k: v.copy() for k, v in n_valid.items()},
             "lsfpost_source": "DR17 LOGCUBE LSFPOST; post-pixel sigma in Angstrom",
             "lsfpost_definition": "median of valid contributing spaxels per wavelength/annulus; approximation for fitting bounds, not a convolution",
-            "lsfpost_sigma_median_A_by_region": {r: lsf_by_ring[r][0].copy() for r in REGIONS},
-            "lsfpost_n_valid_by_region": {r: lsf_by_ring[r][1].copy() for r in REGIONS},
+            "lsfpost_sigma_median_A_by_region": {r: lsf_by_ring[r][0].copy() for r in regions},
+            "lsfpost_n_valid_by_region": {r: lsf_by_ring[r][1].copy() for r in regions},
         }
         return _Annuli(
             wavelength=wave, flux=mean_flux,
-            variance={1: weighted_sigmas[1], 4: weighted_sigmas[4]},
+            variance=weighted_sigmas,
             n_valid=n_valid, original_bin_mask=bin_mask,
-            covariance_14=cov14, correlation_14=rho14, metadata=meta,
+            covariance_13=cov13, correlation_13=rho13, metadata=meta,
             galaxy_id=_galaxy_id(path, header), z_initial=z_initial, arm=arm,
             flux_unit=flux_hdu.header.get("BUNIT"),
         )
@@ -308,8 +307,9 @@ def _read_products(path: str | Path, *, z_initial: float | None,
 def load_manga_annular_spectra(
     path: str | Path, *, z_initial: float | None = None,
     arm: str | None = None, blue_window: tuple[float, float] = BLUE_WINDOW,
+    all_annuli: bool = False,
 ) -> dict[int, Spectrum]:
-    """Return {1: Spectrum, 4: Spectrum} with covariance-corrected variances.
+    """Return {1: Spectrum, 3: Spectrum} with covariance-corrected variances.
 
     Memory-efficient API: use this if integrating MaNGA directly into the
     pipeline's fitting stage (without extracting repeated SAMI-like spaxels).
@@ -319,10 +319,11 @@ def load_manga_annular_spectra(
     An optional z_initial can be given explicitly. If absent, try NSA_Z from
     the DRP header, otherwise keep None rather than inventing a redshift.
     """
+    regions = (1, 2, 3, 4, 5) if all_annuli else REGIONS
     annuli = _read_products(path, z_initial=z_initial,
-                            arm=arm, blue_window=blue_window)
+                            arm=arm, blue_window=blue_window, regions=regions)
     out = {}
-    for region in REGIONS:
+    for region in regions:
         meta = dict(annuli.metadata)
         meta["n_valid_spaxels"] = annuli.n_valid[region].copy()
         meta["lsfpost_sigma_median_A"] = annuli.metadata["lsfpost_sigma_median_A_by_region"][region].copy()
@@ -352,7 +353,7 @@ def load_manga_annular_cube(
 
     Each selected ring is filled with its SAME 1D mean spectrum and its SAME
     covariance-corrected variance, following the existing SAMI representation.
-    ONLY regions 1 and 4 are populated; other labels become zero (unassigned).
+    ONLY regions 1 and 3 are populated; other labels become zero (unassigned).
     Spatial coordinates are cropped to their bounding rectangle to save RAM;
     metadata records both the original mask and crop offset.
 

@@ -89,7 +89,7 @@ def _difference_error(error_a: float, error_b: float, covariance: float) -> floa
 def compute_delta_redshift(
     central: dict, outer: dict, *, covariance_z: float = 0.0,
 ) -> dict:
-    """Compare the same line in central BIN_MASK=1 and outer BIN_MASK=4.
+    """Compare the same line in central BIN_MASK=1 and outer BIN_MASK=3.
 
     Parameters
     ----------
@@ -120,8 +120,8 @@ def compute_delta_redshift(
             raise ValueError(f'Central and outer measurements disagree on {key}.')
     if central['galaxy_id'] is None:
         raise ValueError('A galaxy identifier is required to pair measurements.')
-    if central['region_id'] != 1 or outer['region_id'] != 4:
-        raise ValueError('Expected central region 1 and outer region 4.')
+    if central['region_id'] != 1 or outer['region_id'] != 3:
+        raise ValueError('Expected central region 1 and outer region 3.')
     rest_outer = (outer['lambda_rest']*u.Unit(outer['wavelength_unit'])).to_value(
         u.Unit(central['wavelength_unit']))
     if not np.isclose(central['lambda_rest'], rest_outer, rtol=1e-12, atol=0):
@@ -131,7 +131,7 @@ def compute_delta_redshift(
     error = _difference_error(central['z_error_fit'], outer['z_error_fit'], covariance_z)
     return {
         'galaxy_id': central['galaxy_id'], 'line_id': central['line_id'],
-        'catalog_id': central['catalog_id'], 'central_region_id': 1, 'outer_region_id': 4,
+        'catalog_id': central['catalog_id'], 'central_region_id': 1, 'outer_region_id': 3,
         'z_central': central['z'], 'z_outer': outer['z'],
         'z_central_error_fit': central['z_error_fit'], 'z_outer_error_fit': outer['z_error_fit'],
         'delta_z': float(central['z']-outer['z']), 'delta_z_error_fit': error,

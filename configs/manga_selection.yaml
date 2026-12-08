@@ -2,25 +2,25 @@
 # These are configurable implementation choices, not numeric thresholds
 # quoted from Padilla et al. (2023).
 schema_version: 1
-selection_id: manga_sami_annuli_single_gaussian_v2
+selection_id: manga_sami_annuli_single_gaussian_v3_ann13
 orientation:
   min_ba: 0.70
 radial_coverage:
-  # Applied independently to the ORIGINAL SAMI-based annuli 1 and 4,
+  # Applied independently to the ORIGINAL SAMI-based annuli 1 and 3,
   # at the spectral channel nearest each measured emission line.
   min_valid_fraction_by_annulus:
     1: 0.70
-    4: 0.70
+    3: 0.70
   # RETAINED FOR DIAGNOSTICS / COMPATIBILITY ONLY.
   # Nominal ellipse-area ratio; it is NOT a criterion for spatial_pass,
   # line acceptance, or the galaxy's scientific selection status.
   # Do not confuse this approximation with the SAMI annulus definition.
   min_geometric_fraction_by_annulus:
     1: 0.70
-    4: 0.70
+    3: 0.70
 psf:
   # Operational meaning of 'do not touch': two FWHM disks centered on
-  # the nearest spaxels of annuli 1 and 4 must not overlap.
+  # the nearest spaxels of annuli 1 and 3 must not overlap.
   min_separation_fwhm: 1.0
   # Uses RFWHM for red and GFWHM for blue; approximations to the line PSF.
 single_gaussian:

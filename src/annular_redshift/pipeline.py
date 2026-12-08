@@ -42,8 +42,8 @@ def _load_analysis_config(path: str | Path) -> dict:
     if not isinstance(config['config_id'], str) or not config['config_id'].strip():
         raise ValueError('config_id must be a nonempty string.')
     if (type(config['central_region']) is not int or config['central_region'] != 1
-            or type(config['outer_region']) is not int or config['outer_region'] != 4):
-        raise ValueError('This implementation uses central=1 and outer=4.')
+            or type(config['outer_region']) is not int or config['outer_region'] != 3):
+        raise ValueError('This implementation uses central=1 and outer=3.')
     sections = {
         'instrumental_sigma_kms': {'blue', 'red'},
         'extraction': {'rtol', 'atol'},

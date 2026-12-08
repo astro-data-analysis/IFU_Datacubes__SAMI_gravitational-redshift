@@ -3,9 +3,9 @@
 # This config controls fitting; annulus geometry is built by manga_binning.py.
 # Wavelength windows and initial fit parameters are determined automatically.
 schema_version: 1
-config_id: manga_dr17_annular_auto_v1
+config_id: manga_dr17_annular_auto_v1_ann13
 central_region: 1
-outer_region: 4
+outer_region: 3
 
 # PROVISIONAL instrumental Gaussian sigma [km/s] for a first pipeline test.
 # MaNGA DR17 has an approximate instrumental sigma ~70 km/s (R~2000),

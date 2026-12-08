@@ -28,7 +28,7 @@ with fits.open(cube_path, memmap=True) as hdul:
     mask = hdul['MASK'].data[index]
     original_bin_mask = spectra[1].metadata['bin_mask_original']
     valid = np.isfinite(lsf) & (lsf > 0) & np.isfinite(flux) & np.isfinite(ivar) & (ivar > 0) & (mask == 0)
-    for region in (1, 4):
+    for region in (1, 3):
         sigma_from_loader = lsfpost_sigma_at(spectra[region], halpha_expected)
         selected = (original_bin_mask == region) & valid
         expected_median = float(np.median(lsf[selected]))
